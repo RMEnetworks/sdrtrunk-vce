@@ -9,12 +9,13 @@ export function createMySettingsWorkspace({ node, iconGlyph, uiToggle, createFor
   schemes, alertGroups, readSnapshot, updatePreferences, setAppearancePreview,
   confirmAction, openReset, initialSection = 'appearance', onSectionChange = () => {},
   onSessionChanged = () => {}, canAccess = () => false, canView = () => false,
-  href = () => null, openLivePresentation = null }) {
+  href = () => null, openLivePresentation = null, createSignInSettings = null }) {
   const editorGroups = new Set(['appearance', 'names', 'status', 'listening', 'guides']);
   const categories = [
     ...preferenceGroups.filter(group => editorGroups.has(group.id) &&
       (!group.capability || canAccess(group.capability))),
-    { id: 'pages', label: 'Page preferences', icon: 'icon-dashboard' }
+    { id: 'pages', label: 'Page preferences', icon: 'icon-dashboard' },
+    ...(createSignInSettings ? [{ id: 'sign-in', label: 'Sign-in', icon: 'icon-key' }] : [])
   ];
   const snapshot = readSnapshot();
   const identity = snapshot.identity;
@@ -388,6 +389,12 @@ export function createMySettingsWorkspace({ node, iconGlyph, uiToggle, createFor
     if (active === 'pages') {
       form = null;
       pagePreferences(body);
+      page.replaceChildren(panel);
+      return;
+    }
+    if (active === 'sign-in') {
+      form = null;
+      body.append(createSignInSettings());
       page.replaceChildren(panel);
       return;
     }

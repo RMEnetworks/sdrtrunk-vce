@@ -95,6 +95,7 @@ test('confirmed access and initial status start page rendering without waiting f
   const status = new Promise(resolve => { confirmStatus = resolve; });
   let finishPage; const page = new Promise(resolve => { finishPage = resolve; });
   const value = { performance, initialPageDeadline: 0, refreshAccessSession: () => access,
+    showSingleSignOnOutcome: () => {},
     render: () => { calls.push('render'); return page; }, loadStatus: refresh => { calls.push(['status', refresh]); return status; },
     receiverHealthController: { refresh: () => { calls.push('health'); return new Promise(() => {}); } } };
   vm.createContext(value);

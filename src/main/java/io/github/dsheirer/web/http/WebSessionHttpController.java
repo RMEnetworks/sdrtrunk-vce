@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.dsheirer.web.auth.AccessTier;
+import io.github.dsheirer.web.auth.OidcSignInService;
 import io.github.dsheirer.web.auth.WebAccessAccount;
 import io.github.dsheirer.web.auth.WebAccessService;
 import io.github.dsheirer.web.auth.WebAccessSession;
@@ -40,10 +41,19 @@ public final class WebSessionHttpController
     private final WebAccessService mAccessService;
     private final WebAuthenticationService mAuthenticationService;
     private final WebRequestSecurity mSecurity;
+    private final OidcSignInService mSingleSignOn;
 
     public WebSessionHttpController(WebAccessService accessService, WebAuthenticationService authenticationService,
                                     WebRequestSecurity security)
     {
+        this(accessService, authenticationService, security, null);
+    }
+
+    /** @param singleSignOn optional OpenID Connect sign-in advertised with the session */
+    public WebSessionHttpController(WebAccessService accessService, WebAuthenticationService authenticationService,
+                                    WebRequestSecurity security, OidcSignInService singleSignOn)
+    {
+        mSingleSignOn = singleSignOn;
         mAccessService = Objects.requireNonNull(accessService, "Web access service cannot be null");
         mAuthenticationService = Objects.requireNonNull(authenticationService,
             "Web authentication service cannot be null");
@@ -243,6 +253,13 @@ public final class WebSessionHttpController
         deliverSessionResponse(exchange, created, existingSessionId, null);
     }
 
+    /** Delivers a session with a redirect to a fixed, code-owned location. */
+    void deliverRedirect(HttpExchange exchange, WebAccessSession created, String existingSessionId, String location)
+        throws IOException
+    {
+        deliverSessionResponse(exchange, created, existingSessionId, Objects.requireNonNull(location));
+    }
+
     private void deliverSessionResponse(HttpExchange exchange, WebAccessSession created, String existingSessionId,
                                         String redirectLocation) throws IOException
     {
@@ -276,7 +293,7 @@ public final class WebSessionHttpController
         }
     }
 
-    private static void redirect(HttpExchange exchange, String location) throws IOException
+    static void redirect(HttpExchange exchange, String location) throws IOException
     {
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         exchange.getResponseHeaders().set("Location", location);
@@ -352,6 +369,11 @@ public final class WebSessionHttpController
             response.put("primary", account.primaryAdmin());
             response.put("guide_dismissal_scope", "account-" + account.id() + "-" + account.createdAtEpochMillis());
             response.put("csrfToken", session.csrfToken());
+        }
+        if(mSingleSignOn != null && mSingleSignOn.settings().enabled())
+        {
+            response.put("singleSignOn", Map.of("label", mSingleSignOn.settings().buttonLabel(),
+                "linked", account != null && mSingleSignOn.isLinked(account)));
         }
         return response;
     }

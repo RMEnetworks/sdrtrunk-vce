@@ -16,6 +16,7 @@ check the notes for the version you install.
 | Check what an upgrade or database import preserves | [Upgrades and database imports](database-migration.md) |
 | Understand tuner selection, bandwidth, retunes, and channel failures | [How VCE uses your tuners](how-vce-uses-tuners.md) |
 | Listen in the browser and create listening groups | [Browser listening and Scan Lists](browser-listening-and-scan-lists.md) |
+| Let people sign in with Authentik, Keycloak, or another OpenID Connect provider | [Single sign-on](single-sign-on.md) |
 | Transfer aliases or import a RadioReference CSV | [Alias CSV import and export](alias-import-export.md) |
 | Understand names transmitted by radios | [Talker aliases](talker-alias-implementation.md) |
 | Explore P25 systems, talkgroups, and radios in 3D | [P25 Visualizer](network-visualizer.md) |

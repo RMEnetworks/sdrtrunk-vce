@@ -502,6 +502,13 @@ Authentication uses `GET /api/v1/auth/session`, `POST /api/v1/auth/login`, and `
 users own one complete preference document at `GET, PUT /api/v1/me/preferences`. Mutations require the session CSRF
 token and the capability assigned to the resource.
 
+When [single sign-on](single-sign-on.md) is on, the session response includes `single_sign_on` with its button `label`
+and whether the signed-in account is `linked`. `POST /api/v1/auth/oidc/start` accepts `purpose` (`sign_in` or `link`)
+and returns an `authorization_url` for the same browser to open. The provider returns to
+`GET /api/v1/auth/oidc/callback`, which redirects into the web interface. `DELETE /api/v1/auth/oidc/link` unlinks the
+signed-in account. Administrators use `GET, PUT /api/v1/admin/oidc`, `POST /api/v1/admin/oidc/test`, and
+`DELETE /api/v1/admin/oidc/links/{username}`. The client secret is write-only.
+
 Authenticated browser sessions have no idle timeout or absolute time limit, so session responses do not include an
 expiration timestamp. Sessions exist only in receiver memory and end when the user signs out, signs in again and a
 replacement session is delivered, the account password changes, the account is deleted, the primary

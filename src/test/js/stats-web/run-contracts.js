@@ -90,7 +90,8 @@ const contracts = [
   ["paging-tone detection settings", "paging-tone-detection.test.js", "stats-web/assets/features/paging-tone-detection.js"],
   ["paging-tone summaries", "paging-tone-summary.test.js", "stats-web/assets/core/call-audio-details.js"],
   ["call filtering settings", "call-filtering.test.js", "stats-web/assets/features/call-filtering.js"],
-  ["encryption key management", "encryption-keys.test.js", "stats-web/assets/features/encryption-keys.js"]
+  ["encryption key management", "encryption-keys.test.js", "stats-web/assets/features/encryption-keys.js"],
+  ["single sign-on", "single-sign-on.test.js", "stats-web/assets/features/single-sign-on.js"]
 ];
 
 // Some contracts invoke exported checks in sibling test files. Derive those helpers

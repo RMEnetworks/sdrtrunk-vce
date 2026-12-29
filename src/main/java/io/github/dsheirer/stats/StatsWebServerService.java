@@ -52,6 +52,7 @@ import io.github.dsheirer.web.tls.TlsMaterialException;
 import io.github.dsheirer.web.tls.WebTlsMaterialService;
 import io.github.dsheirer.web.auth.WebAccessAccount;
 import io.github.dsheirer.web.auth.WebAccessService;
+import io.github.dsheirer.web.auth.OidcSignInService;
 import io.github.dsheirer.web.auth.WebAuthenticationService;
 import io.github.dsheirer.web.auth.WebCapability;
 import io.github.dsheirer.web.http.AliasAdminHttpController;
@@ -76,6 +77,8 @@ import io.github.dsheirer.web.http.WebRequestSecurity;
 import io.github.dsheirer.web.http.RemoteSupportService;
 import io.github.dsheirer.web.http.RemoteSupportHttpController;
 import io.github.dsheirer.web.http.RemoteSupportHttpServer;
+import io.github.dsheirer.web.http.OidcAdminHttpController;
+import io.github.dsheirer.web.http.OidcHttpController;
 import io.github.dsheirer.web.http.WebSessionHttpController;
 import io.github.dsheirer.web.http.WebReceiverSettingsHttpController;
 import io.github.dsheirer.web.http.P25BandplanOverrideHttpController;
@@ -174,6 +177,7 @@ public class StatsWebServerService implements AutoCloseable
     private volatile WebServerRuntimeState mRuntimeState = stoppedState("Web server is disabled.");
     private WebAccessService mWebAccessService;
     private WebAuthenticationService mWebAuthenticationService;
+    private OidcSignInService mOidcSignInService;
     private volatile WebRequestSecurity mWebRequestSecurity;
     private RemoteSupportService mRemoteSupportService;
     private HttpServer mSupportOnlyServer;
@@ -575,8 +579,17 @@ public class StatsWebServerService implements AutoCloseable
                 WebCapability.ADMIN_SETTINGS, alerts::handleAdmin));
             server.createContext(TopicAlertsHttpController.PUBLIC_PATH, alerts::handlePublic);
         }
-        new WebSessionHttpController(mWebAccessService, mWebAuthenticationService, mWebRequestSecurity)
-            .register(server);
+        WebSessionHttpController sessions = new WebSessionHttpController(mWebAccessService, mWebAuthenticationService,
+            mWebRequestSecurity, mOidcSignInService);
+        sessions.register(server);
+        if(mOidcSignInService != null)
+        {
+            new OidcHttpController(mOidcSignInService, sessions, mWebRequestSecurity).register(server);
+            OidcAdminHttpController singleSignOn = new OidcAdminHttpController(mOidcSignInService, mWebAccessService,
+                mWebAuthenticationService);
+            server.createContext(OidcAdminHttpController.PATH, mWebRequestSecurity.protectApi(
+                WebCapability.ADMIN_USERS, singleSignOn::handle));
+        }
         if(mRemoteSupportService != null)
         {
             RemoteSupportHttpController remoteSupport = new RemoteSupportHttpController(mRemoteSupportService,
@@ -828,6 +841,16 @@ public class StatsWebServerService implements AutoCloseable
             mWebAccessService = accessService;
             mWebAuthenticationService = authenticationService;
             mWebRequestSecurity = new WebRequestSecurity(accessService, authenticationService);
+            try
+            {
+                mOidcSignInService = new OidcSignInService(
+                    mUserPreferences.getDirectoryPreference().getDirectoryApplicationRoot(), accessService,
+                    authenticationService);
+            }
+            catch(IOException exception)
+            {
+                mLog.warn("Single sign-on is unavailable because its private state could not be read.", exception);
+            }
             try
             {
                 mRemoteSupportService = new RemoteSupportService(
@@ -2388,6 +2411,7 @@ public class StatsWebServerService implements AutoCloseable
             mWebRequestSecurity.close();
             mWebRequestSecurity = null;
             mWebAuthenticationService = null;
+            mOidcSignInService = null;
             mWebAccessService = null;
         }
     }
