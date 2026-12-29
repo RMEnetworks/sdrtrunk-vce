@@ -19,7 +19,7 @@ import * as pageLifecycle from './core/page-lifecycle.js';
 import { installIconHints, setIconHintDetails } from './core/icon-hints.js?v=9';
 import { createFormWorkflow } from './core/form-workflows.js?v=6';
 import { createActionWorkflow, actionFailureMessage } from './core/action-workflows.js?v=2';
-import { createMySettingsWorkspace } from './features/my-settings.js?v=5';
+import { createMySettingsWorkspace } from './features/my-settings.js?v=6';
 import { createStatusAlertControl, receiverHealthDisabledCodesForSave } from './core/preference-controls.js?v=1';
 import { patchElementTree, reconcileKeyedChildren } from './core/dom-reconcile.js?v=1';
 import { createGuideController } from './guides/controller.js?v=52';
@@ -57,6 +57,7 @@ import { createAudioCommand, createAudioTransport, createAudioTiming, createAudi
 import { formatPagingToneSummary } from './core/call-audio-details.js?v=7';
 import { createRemoteSupportWorkspace, remoteSupportDescription } from './features/remote-support.js?v=7';
 import { mountAccessWireframe } from './features/access-wireframe.js?v=2';
+import { createSingleSignOnButton, createSingleSignOnLink, singleSignOnOutcomeMessage } from './features/single-sign-on.js?v=1';
 import { WebCallPlayer } from './web-call-player.js?v=31';
 
 let route = new URLSearchParams(window.location.search);
@@ -798,6 +799,8 @@ function normalizedAccessSession(value) {
     tier: authenticated ? accessTierFromWire(value?.tier) || 'PUBLIC' : 'PUBLIC',
     primary: authenticated && value?.primary === true,
     csrfToken: authenticated && typeof value.csrf_token === 'string' ? value.csrf_token : null,
+    singleSignOn: typeof value?.single_sign_on?.label === 'string' ?
+      { label: value.single_sign_on.label, linked: value.single_sign_on.linked === true } : null,
     capabilities: Object.fromEntries(Object.entries(capabilities)
       .filter(([id, allowed]) => typeof id === 'string' && typeof allowed === 'boolean'))
   };
@@ -936,6 +939,8 @@ function authenticationFailureMessage(error) {
   return error?.message || 'The receiver could not process sign-in.';
 }
 
+let pendingSingleSignOnMessage = '';
+
 function createSignInForm(onSignedIn = () => {}) {
   const form = node('form', 'admin-form login-form access-login-form');
   const username = node('input');
@@ -997,7 +1002,28 @@ function createSignInForm(onSignedIn = () => {}) {
       password.focus();
     }
   });
+  if (accessSession.singleSignOn) {
+    form.append(createSingleSignOnButton({ node, requestJson, label: accessSession.singleSignOn.label, message }));
+  }
+  if (pendingSingleSignOnMessage) {
+    message.textContent = pendingSingleSignOnMessage;
+    pendingSingleSignOnMessage = '';
+  }
   return { form, username };
+}
+
+// The provider returns here with a fixed outcome code. Remove it so a reload or bookmark does not repeat it.
+function takeSingleSignOnOutcome() {
+  const outcome = route.get('sso');
+  if (outcome === null) return;
+  route.delete('sso');
+  window.history.replaceState({}, '', currentHref());
+  pendingSingleSignOnMessage = singleSignOnOutcomeMessage(outcome);
+}
+
+// A gated receiver already shows the message on its landing form, which clears it.
+function showSingleSignOnOutcome() {
+  if (pendingSingleSignOnMessage && !accessSession.authenticated) showLoginModal();
 }
 
 let landingVisualCleanup = null;
@@ -29399,6 +29425,13 @@ async function renderAdminUsers(renderContext = captureRenderContext()) {
   users.forEach((account) => cards.append(adminUserCard(account, statusHost)));
   if (!users.length) cards.append(node('div', 'ui-empty-state', 'No accounts found'));
   content.append(toolbar, cards, statusHost);
+  if (renderContext.guideData) return;
+  const { createSingleSignOnSettings } = await import('./features/single-sign-on.js?v=1');
+  if (!renderIsCurrent(renderContext)) return;
+  const singleSignOn = await createSingleSignOnSettings({ node, section, sectionActionHost, formField, uiToggleField, setUiToggle,
+    createFormWorkflow, confirmAction, requestJson, isCurrent: () => renderIsCurrent(renderContext),
+    onChanged: () => refreshAccessSession(false) });
+  if (singleSignOn && renderIsCurrent(renderContext)) content.append(singleSignOn);
 }
 
 function adminAccessPolicies(response) {
@@ -32379,7 +32412,13 @@ async function renderSettings() {
       route.set('section', section);
       window.history.replaceState({}, '', currentHref());
     },
-    onSessionChanged: () => { if (renderIsCurrent(renderContext)) void render(); }
+    onSessionChanged: () => { if (renderIsCurrent(renderContext)) void render(); },
+    createSignInSettings: accessSession.authenticated && accessSession.singleSignOn ? () => {
+      const notice = pendingSingleSignOnMessage;
+      pendingSingleSignOnMessage = '';
+      return createSingleSignOnLink({ node, requestJson, confirmAction, notice, ...accessSession.singleSignOn,
+        onUnlinked: async () => { await refreshAccessSession(false); if (renderIsCurrent(renderContext)) await render(); } });
+    } : null
   });
   personalSettingsWorkspace = workspace;
   content.append(workspace.element);
@@ -37087,6 +37126,7 @@ window.addEventListener('popstate', () => {
 initializeThemeToggle();
 installIconHints();
 initializeAccessControls();
+takeSingleSignOnOutcome();
 initializeNavigation();
 initializePlaybackHeader();
 document.addEventListener('visibilitychange', () => {
@@ -37097,6 +37137,7 @@ refreshAccessSession(false)
   .finally(async () => {
     try {
       await render();
+      showSingleSignOnOutcome();
     } finally {
       initialPageDeadline = 0;
       void receiverHealthController.refresh();

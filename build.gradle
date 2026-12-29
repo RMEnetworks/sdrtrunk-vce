@@ -201,6 +201,7 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.13.2'
     implementation 'com.google.guava:guava:33.5.0-jre'
     implementation 'com.miglayout:miglayout-swing:11.4.2'
+    implementation 'com.nimbusds:nimbus-jose-jwt:10.11.1' //OpenID Connect ID-token validation
     implementation 'com.mpatric:mp3agic:0.9.1'
     implementation 'commons-io:commons-io:2.21.0'
     implementation 'io.github.dsheirer:radio-reference-api:18.0.0'

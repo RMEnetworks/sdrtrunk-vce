@@ -479,7 +479,8 @@ public final class RemoteSupportService implements AutoCloseable
                     {
                         if(!allowed(this)) throw new IOException("Support ended");
                         if(Set.of(WebSessionHttpController.LOGIN_PATH, WebSessionHttpController.DESKTOP_HANDOFF_PATH,
-                            WebSessionHttpController.LOGOUT_PATH).contains(uri.getPath()))
+                            WebSessionHttpController.LOGOUT_PATH, OidcHttpController.START_PATH,
+                            OidcHttpController.CALLBACK_PATH, OidcHttpController.LINK_PATH).contains(uri.getPath()))
                             WebHttpSupport.sendError(exchange, 403, "support_session", "Use the remote support page to sign out.");
                         else new Filter.Chain(context.getFilters(), context.getHandler()).doFilter(exchange);
                     }

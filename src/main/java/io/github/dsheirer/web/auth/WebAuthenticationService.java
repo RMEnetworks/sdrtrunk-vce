@@ -137,6 +137,25 @@ public final class WebAuthenticationService implements AutoCloseable
         return !mClosed.get() ? mAccessService.primaryAdmin().flatMap(mSessionManager::create) : Optional.empty();
     }
 
+    /** Opens an ordinary browser session after another code-owned flow has already verified the account's owner. */
+    Optional<WebAccessSession> openVerifiedSession(WebAccessAccount account, String existingSessionId)
+    {
+        if(mClosed.get() || !mAccessService.isCurrent(account))
+        {
+            return Optional.empty();
+        }
+
+        Optional<WebAccessSession> session = mSessionManager.createOrReuseAtCapacity(account, existingSessionId);
+
+        if(session.isPresent() && (!mAccessService.isCurrent(account) || mClosed.get()))
+        {
+            mSessionManager.invalidate(session.get().sessionId());
+            return Optional.empty();
+        }
+
+        return session;
+    }
+
     /** The desktop chooses from fixed destinations; the browser cannot supply a redirect location. */
     public synchronized boolean armDesktopAdministratorHandoff(DesktopHandoffDestination destination)
     {
